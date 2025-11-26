@@ -13,10 +13,31 @@
 
 #include <stdint.h>
 #include <sys/types.h>
+#include <sched.h>
 
 #ifndef SCHED_DEADLINE
 #define SCHED_DEADLINE 6
 #endif
+
+/* Check if system headers already provide struct sched_attr and functions.
+ * Modern glibc (2.27+) and musl provide these. */
+#if defined(__GLIBC__) && defined(__GLIBC_PREREQ)
+#  if __GLIBC_PREREQ(2, 27)
+#    define RT_SCHED_SYSTEM_PROVIDED 1
+#  endif
+#elif defined(__GLIBC__) && __GLIBC__ >= 2 && __GLIBC_MINOR__ >= 27
+#  define RT_SCHED_SYSTEM_PROVIDED 1
+#elif defined(__MUSL__)
+#  define RT_SCHED_SYSTEM_PROVIDED 1
+#endif
+
+/* Try to detect if sched_attr is already defined by checking for a macro
+ * that glibc defines when it includes the struct definition */
+#ifdef SCHED_ATTR_SIZE_VER0
+#  define RT_SCHED_SYSTEM_PROVIDED 1
+#endif
+
+#ifndef RT_SCHED_SYSTEM_PROVIDED
 
 #ifdef __x86_64__
 #define __NR_sched_setattr		314
@@ -67,5 +88,7 @@ int sched_getattr(pid_t pid,
 		  struct sched_attr *attr,
 		  unsigned int size,
 		  unsigned int flags);
+
+#endif /* !RT_SCHED_SYSTEM_PROVIDED */
 
 #endif /* __RT_SCHED_H__ */
